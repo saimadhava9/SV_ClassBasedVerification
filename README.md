@@ -1,6 +1,6 @@
 # SystemVerilog Class-Based Verification
 
-Three self-checking SystemVerilog projects demonstrate how to verify combinational logic, model a counter's previous state, and distinguish synchronous from asynchronous reset. Each project uses a generator, driver, monitor, and scoreboard built with SystemVerilog classes, mailboxes, and a virtual interface.
+I used **Cadence Xcelium** to simulate three self-checking SystemVerilog projects. They demonstrate how to verify combinational logic, model a counter's previous state, and distinguish synchronous from asynchronous reset. Each project uses a generator, driver, monitor, and scoreboard built with SystemVerilog classes, mailboxes, and a virtual interface.
 
 | Project | Design under test (DUT) | Stimulus per run | Waveform |
 | --- | --- | ---: | --- |
@@ -14,44 +14,54 @@ Three self-checking SystemVerilog projects demonstrate how to verify combination
 
 ## Run a project
 
-Use a SystemVerilog simulator with support for classes, constrained randomization, mailboxes, virtual interfaces, clocking blocks, and `program` blocks. The examples use Synopsys VCS. Run each project separately because the directories reuse the same top-level and class names.
+### Cadence Xcelium
 
-### Synopsys VCS
+Use a shell with Cadence Xcelium configured and a license that supports SystemVerilog class-based verification. Run `xrun -version` to check that the simulator is on your path.
 
-Start in the repository root. Enter **one** project directory and run its commands there. Each example sets a default timescale of 1 ns / 100 ps for files without an explicit directive.
+Start each example from the repository root. Run one project at a time because the folders reuse module and class names. Each `xrun` command compiles, elaborates, and runs the selected testbench. The default timescale is 1 ns / 100 ps.
 
-**Adder**
+**8-bit ripple-carry adder**
 
 ```sh
 cd SV_Adder
-vcs -full64 -sverilog -timescale=1ns/100ps +incdir+. -top testbench testbench.sv -o simv
-./simv
+xrun -sv -timescale 1ns/100ps -top testbench -svseed 42 testbench.sv
 ```
 
-**Asynchronous-reset counter**
+**Asynchronous-reset up/down counter (2–14)**
 
 ```sh
 cd SV_Async_Counter
-vcs -full64 -sverilog -timescale=1ns/100ps +incdir+. -top testbench counter.sv testbench.sv -o simv
-./simv
+xrun -sv -timescale 1ns/100ps -top testbench -svseed 42 counter.sv testbench.sv
 ```
 
-**Synchronous-reset counter**
+**Synchronous-reset up/down counter (1–10)**
 
 ```sh
 cd SV_Syn_Counter
-vcs -full64 -sverilog -timescale=1ns/100ps +incdir+. -top testbench counter.sv testbench.sv -o simv
-./simv
+xrun -sv -timescale 1ns/100ps -top testbench -svseed 42 counter.sv testbench.sv
 ```
 
 The adder's `testbench.sv` already includes `adder.sv`. Both counters require `counter.sv` on the command line. The testbench includes the remaining files through `test.sv` and `environment.sv`. Compiling every `*.sv` file separately can duplicate definitions or leave classes without a visible `transaction` type.
 
-### Online simulator with Design and Testbench tabs
+### Reproduce a test and inspect waveforms
 
-1. Choose **SystemVerilog** and **Synopsys VCS**. Set the top module to `testbench` if the editor asks.
-2. Copy the chosen project's `testbench.sv` into **Testbench**. Add the other included files as separate tabs using their exact filenames, including `scoreboad.sv`.
-3. For a counter, paste `counter.sv` into **Design**. For the adder, add `adder.sv` as a separate tab and leave **Design** with just a comment. The adder testbench already includes the RTL.
-4. Run the simulation. Check the last scoreboard summary and open the VCD waveform if available.
+- **Repeat a run.** Keep `-svseed 42` with the same source files and simulator version to replay the stimulus. Replace 42 with another integer to try a different sequence. Record the seed with any failure.
+- **Review the transcript.** Open `xrun.log` in the project directory. Find the first failed comparison, then check the [final totals](#review-results).
+- **Debug in SimVision.** On a graphical Xcelium installation, add `-gui -access +rwc` to the command. Select the DUT under `testbench.dut`, add its ports to the waveform window, and run the simulation. For a counter, display `data_in` and `data_out` in unsigned decimal to see the wrap points.
+
+For example, from `SV_Async_Counter`, launch the same seed in SimVision with this command.
+
+```sh
+xrun -sv -timescale 1ns/100ps -top testbench -svseed 42 -gui -access +rwc counter.sv testbench.sv
+```
+
+### EDA Playground
+
+1. Select **SystemVerilog** and **Cadence Xcelium**. If prompted, set the top module to `testbench`.
+2. Paste the project's `testbench.sv` into **Testbench**. Add the included files as separate tabs using their exact filenames, including `scoreboad.sv`.
+3. For either counter, paste the contents of `counter.sv` into **Design**. For the adder, put `adder.sv` in its own tab and leave a comment in **Design** because the testbench already includes the adder.
+4. If the simulator needs a default timescale, add `-timescale 1ns/100ps` to the compile options. Select **Open EPWave after run** to view the VCD when available.
+5. Click **Run** and check the last scoreboard summary. The adder requests `wave.vcd` and the counters request `dump.vcd`.
 
 ## Verification architecture
 
@@ -195,7 +205,7 @@ The generator prints transactions before the monitor samples the DUT. Inspect th
 | Adder RTL simulation | All 131,072 combinations of `a`, `b`, and `c_in` matched the 9-bit arithmetic reference. |
 | Counter RTL simulations | Both passed every legal load (2–14 asynchronous, 1–10 synchronous), up and down from each loaded state, both wraps, reset priority, reset release, and a reset assertion between clock edges. |
 
-The RTL simulations used separate Icarus Verilog checks. The class-based VCS runs still need confirmation. To repeat the compile check, run `slang --timescale 1ns/100ps --top testbench testbench.sv` in the adder folder or `slang --timescale 1ns/100ps --top testbench counter.sv testbench.sv` in either counter folder.
+The table records independent checks with Slang and Icarus Verilog. For the class-based results, check the final scoreboard summary in the Xcelium transcript. To repeat the compile check, run `slang --timescale 1ns/100ps --top testbench testbench.sv` in the adder folder or `slang --timescale 1ns/100ps --top testbench counter.sv testbench.sv` in either counter folder.
 
 ### Troubleshooting
 
@@ -204,5 +214,5 @@ The RTL simulations used separate Icarus Verilog checks. The class-based VCS run
 | Duplicate module or class | Start a fresh build for each directory. Both counters define `counter` and all projects reuse class names. Compile only the files listed in the run commands. |
 | Missing scoreboard file | The source filename is `scoreboad.sv` in all three directories. The class name is `scoreboard`. |
 | Missing timescale | Supply the default timescale shown above. Each counter RTL declares its own timescale, while the included testbench files rely on a default. |
-| VCS warns about selective interface dumping | For a full waveform dump, use `$dumpvars(0);` in the simulation copy. The warning concerns waveform visibility. |
+| Interface signals missing in the waveform | Use `-gui -access +rwc` and add the DUT ports in SimVision. In a VCD viewer, check the filename and the scope selected by `$dumpvars`. |
 | Synchronous failures near 1 or 10 | Compare the expected and actual counts using the [boundary examples](#synchronous-counter-checks). |
